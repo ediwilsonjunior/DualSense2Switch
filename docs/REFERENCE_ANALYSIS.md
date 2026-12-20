@@ -1,7 +1,6 @@
 # Análise das referências (Etapa 1)
 
-Método: páginas web (README/overview) lidas via busca e fetch. **O código-fonte não foi lido.**
-Tudo que depende de código está marcado como PENDENTE.
+Método: OGX-Mini-2026 e sticks3-switch-bridge: apenas README/páginas web. **SwitchProControllerEsp32S3: repositório clonado e código lido** (atualização de 2026-12-20).
 
 ## 1. OGX-Mini-2026 (MegaCadeDev)
 
@@ -51,3 +50,12 @@ Fonte: https://github.com/TaoXieSZ/sticks3-switch-bridge
 - `src/switch/driver/SwitchProDriver.h` e fontes associadas (descritor HID, handshake) de churunfa.
 - `platformio.ini` de churunfa (versões exatas da toolchain).
 - Se o acesso ao GitHub não permitir, o usuário pode colar esses arquivos na conversa.
+
+## Atualização 2026-12-20: código do churunfa lido
+
+- **Licença: MIT**, `Copyright (c) 2026 crf`. Arquivos citam também MIT de OpenStickCommunity/GP2040-CE (2024) e Jason Skuby (2021).
+- `platformio.ini`: pioarduino 55.03.37, `esp32-s3-devkitc-1`, Arduino, Adafruit TinyUSB 3.7.3, flash 16 MB, flags `ARDUINO_USB_MODE=0`, `ARDUINO_USB_CDC_ON_BOOT=1`.
+- Descritor HID (203 bytes, relatórios 0x30/0x21/0x81 de entrada; 0x01/0x10/0x80/0x82 de saída), VID/PID 0x057E/0x2009, handshake (0x81 0x01 identify, 0x80 0x02/0x03/0x04) e subcomandos 0x01 em `src/switch/driver/SwitchProDriver.cpp`, `SwitchProDescriptors.h`, `SwitchProDriver.h`.
+- README dela afirma suporte a Switch 1 e 2 e exige a opção de comunicação com fio ativada. Não foi verificado por nós.
+- Reutilizado: descritor e blocos de calibração (cópia exata), lógica do handshake (port em C, com checagem de limites). Ver `THIRD_PARTY_NOTICES.md`.
+- Não reutilizado: UART/BLE/Graph/OTA/LittleFS/glaze (fora do escopo; a camada de rede é UDP, nossa).
