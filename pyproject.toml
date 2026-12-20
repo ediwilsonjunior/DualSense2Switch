@@ -1,0 +1,21 @@
+[project]
+name = "dualsense2switch"
+version = "0.1.0"
+description = "DualSense (USB) -> UDP/Wi-Fi -> ESP32-S3 -> Switch Pro (USB)"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+capture = ["evdev>=1.6"]
+gui = ["PySide6>=6.5", "evdev>=1.6"]
+test = ["pytest>=7"]
+
+[project.scripts]
+dualsense2switch = "dualsense2switch.__main__:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["desktop"]
+testpaths = ["tests"]
+
+[tool.setuptools.packages.find]
+where = ["desktop"]

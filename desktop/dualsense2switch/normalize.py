@@ -1,0 +1,39 @@
+"""Normalização de analógicos e gatilhos do DualSense (0..255) para o estado padrão."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .state import STICK_CENTER, STICK_MAX, STICK_MIN, TRIGGER_MAX
+
+_RAW_CENTER = 127.5
+_STICK_SPAN = 2047  # 2048 +/- 2047 -> 1..4095
+
+
+@dataclass(frozen=True)
+class NormalizeConfig:
+    stick_deadzone: float = 0.08  # fração 0..0.5 (zona morta axial)
+    invert_y: bool = True  # evdev: Y cresce para baixo; Switch: Y cresce para cima
+    trigger_threshold: int = 128  # L2/R2 analógico >= valor => ZL/ZR digital
+
+    def __post_init__(self) -> None:
+        if not 0.0 <= self.stick_deadzone < 0.5:
+            raise ValueError("stick_deadzone deve estar em [0, 0.5)")
+        if not 0 <= self.trigger_threshold <= TRIGGER_MAX:
+            raise ValueError("trigger_threshold deve estar em 0..255")
+
+
+def stick_axis(raw: int, deadzone: float, invert: bool = False) -> int:
+    """Converte um eixo bruto 0..255 para 12 bits (centro 2048) com zona morta."""
+    n = (min(max(raw, 0), 255) - _RAW_CENTER) / _RAW_CENTER
+    if invert:
+        n = -n
+    mag = abs(n)
+    if mag <= deadzone:
+        return STICK_CENTER
+    scaled = (mag - deadzone) / (1.0 - deadzone)
+    n = scaled if n > 0 else -scaled
+    return min(max(round(STICK_CENTER + n * _STICK_SPAN), STICK_MIN), STICK_MAX)
+
+
+def trigger_value(raw: int) -> int:
+    return min(max(raw, 0), TRIGGER_MAX)
