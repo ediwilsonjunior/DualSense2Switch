@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.pio/
+build/
+*.o
+firmware/include/secrets.h
+.venv/
