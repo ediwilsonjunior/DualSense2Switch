@@ -59,7 +59,7 @@ class ControllerState:
         return (self.buttons & int(button)) == int(button)
 
     def pressed_names(self) -> list[str]:
-        return [b.name for b in Button if self.buttons & int(b)]
+        return [b.name or "" for b in Button if self.buttons & int(b)]
 
 
 NEUTRAL = ControllerState()

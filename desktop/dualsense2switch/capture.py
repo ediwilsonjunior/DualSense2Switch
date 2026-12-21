@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import select
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable, Iterable, Protocol
 
 from . import evdev_codes as ec
-from .rawinput import Event
+from .rawinput import RESET_EVENT, Event
 
 SONY_VENDOR = 0x054C
 DUALSENSE_PRODUCTS = {0x0CE6: "DualSense", 0x0DF2: "DualSense Edge"}
@@ -20,6 +21,32 @@ DUALSENSE_PRODUCTS = {0x0CE6: "DualSense", 0x0DF2: "DualSense Edge"}
 
 class DeviceNotFound(Exception):
     pass
+
+
+class DevicePermissionDenied(DeviceNotFound):
+    """O DualSense existe, mas o usuário não pode abrir /dev/input/eventN (grupo `input`/regra udev)."""
+
+
+def sysfs_dualsense_nodes(sysfs_root: str | Path = "/sys/class/input") -> list[str]:
+    """Nós /dev/input/eventN do gamepad DualSense vistos no sysfs (legível sem permissão especial)."""
+    found: list[str] = []
+    root = Path(sysfs_root)
+    try:
+        entries = sorted(root.glob("event*"))
+    except OSError:
+        return found
+    for entry in entries:
+        try:
+            vendor = int((entry / "device/id/vendor").read_text().strip(), 16)
+            product = int((entry / "device/id/product").read_text().strip(), 16)
+            name = (entry / "device/name").read_text().strip()
+        except (OSError, ValueError):
+            continue
+        if vendor == SONY_VENDOR and product in DUALSENSE_PRODUCTS:
+            lowered = name.lower()
+            if "touchpad" not in lowered and "motion" not in lowered:
+                found.append(f"/dev/input/{entry.name}")
+    return found
 
 
 class DeviceLost(Exception):
@@ -74,7 +101,11 @@ class _EvdevHandle:
             ready, _, _ = select.select([self._dev.fd], [], [], timeout)
             if not ready:
                 return []
-            return [(e.type, e.code, e.value) for e in self._dev.read()]
+            events = [(e.type, e.code, e.value) for e in self._dev.read()]
+            if any(e[0] == ec.EV_SYN and e[1] == ec.SYN_DROPPED for e in events):
+                # Buffer do kernel estourou: descarta o estado local e reenvia o atual (evita botão preso).
+                return [RESET_EVENT, *self.initial_events()]
+            return events
         except BlockingIOError:
             return []
         except (OSError, ValueError) as exc:  # ENODEV ao desconectar, fd fechado
@@ -97,11 +128,15 @@ class EvdevSource:
             raise DeviceNotFound("pacote 'evdev' não instalado (pip install evdev)") from exc
 
         found = None
+        denied: list[str] = []
         for path in evdev.list_devices():
             try:
                 dev = evdev.InputDevice(path)
+            except PermissionError:
+                denied.append(path)
+                continue
             except OSError:
-                continue  # sem permissão ou nó removido
+                continue  # nó removido
             caps = dev.capabilities()
             keys = caps.get(ec.EV_KEY, [])
             axes = [c for c, _ in caps.get(ec.EV_ABS, [])]
@@ -110,7 +145,13 @@ class EvdevSource:
                 break
             dev.close()
         if found is None:
-            raise DeviceNotFound("DualSense não encontrado (verifique USB e permissões em /dev/input)")
+            blocked = [n for n in sysfs_dualsense_nodes() if n in denied]
+            if blocked:
+                raise DevicePermissionDenied(
+                    f"Sem permissão para ler {blocked[0]}. Adicione o usuário ao grupo 'input' "
+                    "(sudo usermod -aG input $USER) e reinicie a sessão. Veja o README."
+                )
+            raise DeviceNotFound("DualSense não encontrado (conecte por USB).")
         return _EvdevHandle(found)
 
 
@@ -119,6 +160,7 @@ class ReaderCallbacks:
     on_connected: Callable[[str], None]
     on_lost: Callable[[], None]
     on_events: Callable[[list[Event]], None]
+    on_status: Callable[[str], None] = field(default=lambda message: None)  # motivo de não estar conectado
 
 
 class DualSenseReader(threading.Thread):
@@ -145,10 +187,12 @@ class DualSenseReader(threading.Thread):
         while not self._stop_evt.is_set():
             try:
                 handle = self._source.open()
-            except DeviceNotFound:
+            except DeviceNotFound as exc:
+                self._cb.on_status(str(exc))
                 self._stop_evt.wait(self._retry)
                 continue
             try:
+                self._cb.on_status("")
                 self._cb.on_connected(handle.name)
                 self._cb.on_events(handle.initial_events())
                 while not self._stop_evt.is_set():

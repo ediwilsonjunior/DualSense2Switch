@@ -4,6 +4,7 @@ EV_SYN = 0
 EV_KEY = 1
 EV_ABS = 3
 SYN_REPORT = 0
+SYN_DROPPED = 3  # buffer do kernel estourou: o estado local pode estar defasado
 
 ABS_X = 0x00
 ABS_Y = 0x01

@@ -1,15 +1,16 @@
-"""Mapeamento botão físico (código evdev) -> botão lógico (nomes Nintendo).
+"""Mapeamento legado: código evdev -> botão lógico (camada única).
 
-Padrão posicional: Cruz (sul) = B, Círculo (leste) = A, Triângulo (norte) = X,
-Quadrado (oeste) = Y. O mapeamento de códigos evdev do DualSense ainda NÃO foi
-validado com o controle real.
+Mantido por compatibilidade (testes anteriores, `builder.StateBuilder`) e como oráculo de regressão do perfil
+padrão. O remapeamento configurável pelo usuário está em `mapper.py`/`profiles.py`.
+
+Padrão posicional: Cruz (sul) = B, Círculo (leste) = A, Triângulo (norte) = X, Quadrado (oeste) = Y.
 """
 from __future__ import annotations
 
 from typing import Mapping
 
-from . import evdev_codes as ec
-from .state import Button
+from .. import evdev_codes as ec
+from ..state import Button
 
 DEFAULT_KEY_MAP: dict[int, Button] = {
     ec.BTN_SOUTH: Button.B,

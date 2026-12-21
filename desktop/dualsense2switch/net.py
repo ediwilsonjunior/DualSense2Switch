@@ -31,6 +31,13 @@ class UdpSender(threading.Thread):
             raise NetError(f"host inválido {host!r}: {exc}") from exc
         self._addr = infos[0][4]
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        # Socket "conectado": o kernel passa a reportar ICMP (porta fechada / host inalcançável) como erro de envio.
+        # UDP não tem confirmação: ausência de erro NÃO prova que o ESP32-S3 está recebendo.
+        try:
+            self._sock.connect(self._addr)
+        except OSError as exc:
+            self._sock.close()
+            raise NetError(f"não foi possível usar {host}:{port}: {exc}") from exc
         self._get_state = get_state
         self._period = 1.0 / rate_hz
         self._stop_evt = threading.Event()
@@ -44,6 +51,11 @@ class UdpSender(threading.Thread):
     def stop(self) -> None:
         self._stop_evt.set()
 
+    def close(self) -> None:
+        """Libera o socket de um emissor que nunca foi iniciado."""
+        self._stop_evt.set()
+        self._sock.close()
+
     def run(self) -> None:
         next_t = time.perf_counter()
         win_start, win_count = next_t, 0
@@ -51,7 +63,7 @@ class UdpSender(threading.Thread):
             while not self._stop_evt.is_set():
                 packet = encode(self._seq, self._get_state())
                 try:
-                    self._sock.sendto(packet, self._addr)
+                    self._sock.send(packet)
                     self.sent += 1
                     win_count += 1
                 except OSError as exc:  # rede indisponível: continua tentando
