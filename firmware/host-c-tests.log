@@ -1,0 +1,5 @@
+make: Entering directory '/home/runner/work/DualSense2Switch/DualSense2Switch/tests/firmware_host'
+cc -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -I../../firmware/lib/ds2s_core/src test_core.c ../../firmware/lib/ds2s_core/src/ds2s_nintendo_map.c ../../firmware/lib/ds2s_core/src/ds2s_protocol.c ../../firmware/lib/ds2s_core/src/ds2s_rx.c ../../firmware/lib/ds2s_core/src/ds2s_switchpro.c ../../firmware/lib/ds2s_core/src/ds2s_switchpro_data.c -o build/test_core
+./build/test_core ../../shared/test_vectors.txt
+129 verificacoes, 0 falhas
+make: Leaving directory '/home/runner/work/DualSense2Switch/DualSense2Switch/tests/firmware_host'
