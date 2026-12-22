@@ -81,9 +81,15 @@ class Bridge:
         self._config = config
 
     def set_profile(self, profile: Profile) -> None:
-        """Aplica o perfil imediatamente. Botões já pressionados ficam travados até serem soltos."""
+        """Aplica o perfil imediatamente.
+
+        Se o mapeamento de botões (ou o limiar dos gatilhos) mudou, os botões já pressionados ficam travados
+        até serem soltos. Mudanças só de nome ou de analógicos não travam nada.
+        """
         with self._lock:
-            self._mapper.set_profile(profile, latch=True)
+            cur = self._mapper.profile
+            buttons_changed = profile.mapping != cur.mapping or profile.trigger_threshold != cur.trigger_threshold
+            self._mapper.set_profile(profile, latch=buttons_changed)
             self._state = self._mapper.apply(self._physical)
 
     # --- transmissão ---

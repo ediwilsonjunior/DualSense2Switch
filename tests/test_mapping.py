@@ -501,3 +501,39 @@ def test_bridge_remaps_and_switches_profile_over_real_udp():
         bridge.stop()
         sim.stop()
         sim.join(2)
+
+
+# ---------- trava só quando o mapeamento de botões muda ----------
+def test_bridge_latch_only_when_button_mapping_changes():
+    handle = Handle()
+    bridge = Bridge(Config(), OneShot(handle), default_profile("A"))
+    bridge.start_capture()
+    try:
+        assert wait_for(lambda: bridge.snapshot().device_connected)
+        handle.push(press("cross"))
+        assert wait_for(lambda: bridge.snapshot().state.pressed(Button.B))
+        sticks = default_profile("A")
+        sticks.left.invert_x = True  # só analógico
+        bridge.set_profile(sticks)
+        assert bridge.snapshot().state.pressed(Button.B), "mudança de analógico não solta botões"
+        renamed = default_profile("B")  # só o nome (e o analógico antigo)
+        bridge.set_profile(renamed)
+        assert bridge.snapshot().state.pressed(Button.B)
+        bridge.set_profile(profile_with(cross=Button.A))  # mapeamento mudou: trava
+        assert bridge.snapshot().state.buttons == 0
+        assert bridge.snapshot().profile_name == "Teste"
+    finally:
+        bridge.stop()
+
+
+def test_manager_notifies_only_when_active_profile_is_affected(xdg):
+    m = ProfileManager()
+    seen = []
+    m.on_change(lambda p: seen.append(p.name))
+    m.create("A")  # ativa: notifica
+    m.create("B", activate=False)  # inativo: não notifica
+    m.rename("B", "C")  # inativo: não notifica
+    m.delete("C")  # inativo: não notifica
+    assert seen == ["A"]
+    m.rename("A", "Z")  # ativo: notifica (nome novo)
+    assert seen == ["A", "Z"]

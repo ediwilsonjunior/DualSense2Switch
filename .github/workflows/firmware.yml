@@ -1,0 +1,51 @@
+name: firmware
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: write   # publica logs na branch ci-logs
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('firmware/platformio.ini') }}
+      - name: Testes do núcleo C no host (gcc + ASan/UBSan)
+        shell: bash
+        run: make -C tests/firmware_host test 2>&1 | tee host-c-tests.log
+      - name: Instalar PlatformIO
+        shell: bash
+        run: pip install platformio 2>&1 | tail -3
+      - name: Compilar firmware ESP32-S3 (versões do platformio.ini)
+        shell: bash
+        run: |
+          cp firmware/include/secrets.example.h firmware/include/secrets.h   # só no CI; não é versionado
+          cd firmware
+          pio run -v 2>&1 | tee ../firmware-build.log
+      - name: Reunir binários
+        if: success()
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp firmware/.pio/build/*/firmware.bin firmware/.pio/build/*/bootloader.bin \
+             firmware/.pio/build/*/partitions.bin dist/ 2>&1 | tee -a firmware-build.log
+          ls -l dist | tee dist-list.log
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: firmware-esp32s3
+          path: dist/
+      - name: Publicar logs
+        if: always()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI_RESULT: ${{ job.status }}
+        run: ./scripts/ci_publish_logs.sh firmware host-c-tests.log firmware-build.log dist-list.log

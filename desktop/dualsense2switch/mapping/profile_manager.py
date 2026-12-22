@@ -78,7 +78,7 @@ class ProfileManager:
         self._custom[clean] = profile
         if activate:
             self._active = clean
-        self._changed()
+        self._changed(notify=activate)
         return profile.copy()
 
     def rename(self, old: str, new: str) -> None:
@@ -95,16 +95,18 @@ class ProfileManager:
             else:
                 renamed[key] = prof
         self._custom = renamed
-        if self._active == old:
+        was_active = self._active == old
+        if was_active:
             self._active = clean
-        self._changed()
+        self._changed(notify=was_active)  # só o nome mudou; o Bridge não trava botões por isso
 
     def delete(self, name: str) -> None:
         self._require_custom(name)
         del self._custom[name]
-        if self._active == name:
+        was_active = self._active == name
+        if was_active:
             self._active = DEFAULT_PROFILE_NAME
-        self._changed()
+        self._changed(notify=was_active)
 
     # ---------- edição do perfil ativo ----------
     def set_mapping(self, source: Source, dest: Optional[Button]) -> None:
@@ -220,13 +222,15 @@ class ProfileManager:
         self._custom[self._active] = candidate
         self._changed()
 
-    def _changed(self) -> None:
+    def _changed(self, notify: bool = True) -> None:
         if self.autosave:
             try:
                 self.save()
                 self.save_error = ""
             except OSError as exc:
                 self.save_error = f"Não foi possível salvar {self.path}: {exc}"
+        if not notify:
+            return
         snapshot = self._get(self._active).copy()
         for cb in list(self._listeners):
             cb(snapshot)
