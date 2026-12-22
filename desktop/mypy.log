@@ -1,0 +1,4 @@
+desktop/dualsense2switch/capture.py:142: error: "int" object is not iterable  [misc]
+desktop/dualsense2switch/capture.py:142: error: Cannot determine type of "c"  [has-type]
+desktop/dualsense2switch/gui/__init__.py:14: error: "QCoreApplication" has no attribute "setStyleSheet"  [attr-defined]
+Found 3 errors in 2 files (checked 30 source files)
